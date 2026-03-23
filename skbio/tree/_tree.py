@@ -2334,14 +2334,15 @@ class TreeNode(SkbioObject):
                 if len(n.children) == 1:
                     raise TreeError("No support for single descedent nodes")
                 else:
-                    tip_info = [(max(c.MaxDistTips, key=maxkey), c) for c in n.children]
+                    tip_info = []
+                    for c in n.children:
+                        tip_d, tip = max(c.MaxDistTips, key=maxkey)
+                        tip_info.append(((tip_d + (c.length or 0.0), tip), c))
 
                     dists = [i[0][0] for i in tip_info]
                     best_idx = np.argsort(dists)[-2:]
                     (tip_a_d, tip_a), child_a = tip_info[best_idx[0]]
                     (tip_b_d, tip_b), child_b = tip_info[best_idx[1]]
-                    tip_a_d += child_a.length or 0.0
-                    tip_b_d += child_b.length or 0.0
                 n.MaxDistTips = ((tip_a_d, tip_a), (tip_b_d, tip_b))
 
     def _get_max_distance_singledesc(self):
