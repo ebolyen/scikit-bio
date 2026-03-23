@@ -9,6 +9,7 @@
 import io
 from unittest import TestCase, main
 from collections import defaultdict
+from itertools import permutations
 
 import numpy as np
 import numpy.testing as npt
@@ -52,6 +53,19 @@ class TreeTests(TestCase):
         self.rotate_f = rotate_f
         self.complex_tree = TreeNode.read(io.StringIO(
             "(((a,b)int1,(x,y,(w,z)int2,(c,d)int3)int4),(e,f)int5);"))
+
+    def _assert_max_distance(self, tree, exp_dist, exp_names):
+        dist, nodes = tree.get_max_distance()
+        self.assertAlmostEqual(dist, exp_dist)
+        self.assertEqual(sorted(n.name for n in nodes), sorted(exp_names))
+
+    def _assert_max_distance_permutations(self, template, children, exp_dist,
+                                          exp_names):
+        for perm in permutations(children):
+            newick = template % ",".join(perm)
+            with self.subTest(newick=newick):
+                tree = TreeNode.read([newick])
+                self._assert_max_distance(tree, exp_dist, exp_names)
 
     def test_bug_issue_1416(self):
         tree = TreeNode.read(['(((a,b,f,g),c),d);'])
@@ -690,6 +704,42 @@ class TreeTests(TestCase):
         dist, nodes = tree.get_max_distance()
         npt.assert_almost_equal(dist, 1.6)
         self.assertEqual(sorted([n.name for n in nodes]), ['b', 'e'])
+
+    def test_get_max_distance_multifurcation_safe_permutations(self):
+        """Equivalent multifurcating Newicks should preserve the diameter."""
+        children = [
+            '((a:20,b:20)x:1,c:1)y:1',
+            '(d:1,e:1)u:1',
+            '(f:1,g:1)v:1'
+        ]
+        self._assert_max_distance_permutations(
+            '(%s)root;', children, 40.0, ['a', 'b'])
+
+    def test_get_max_distance_root_multifurcation_permutations(self):
+        """A rooted trifurcation should ignore child ordering."""
+        children = [
+            '(a:1,b:2)x:25',
+            '(c:12,d:8)y:10',
+            '(e:11,f:7)z:10'
+        ]
+        self._assert_max_distance_permutations(
+            '(%s)root;', children, 49.0, ['b', 'c'])
+
+    def test_get_max_distance_internal_multifurcation_permutations(self):
+        """An internal trifurcation should ignore child ordering."""
+        children = [
+            '(a:1,b:2)x:25',
+            '(c:12,d:8)y:10',
+            '(e:11,f:7)z:10'
+        ]
+        self._assert_max_distance_permutations(
+            '((%s)q:1,(g:1,h:1)r:1)root;', children, 49.0, ['b', 'c'])
+
+    def test_get_max_distance_star_permutations(self):
+        """A star tree should be permutation invariant."""
+        children = ['a:1', 'b:5', 'c:3', 'd:4']
+        self._assert_max_distance_permutations(
+            '(%s)root;', children, 9.0, ['b', 'd'])
 
     def test_set_max_distance(self):
         """set_max_distance sets MaxDistTips across tree"""
