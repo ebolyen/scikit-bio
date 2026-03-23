@@ -9,6 +9,7 @@
 from unittest import TestCase, main
 from collections import defaultdict
 from warnings import catch_warnings, simplefilter
+from itertools import permutations
 
 import numpy as np
 import numpy.testing as npt
